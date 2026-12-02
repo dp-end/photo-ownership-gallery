@@ -1,0 +1,11 @@
+output "resource_group" {
+  value = azurerm_resource_group.main.name
+}
+
+output "photos_storage_account" {
+  value = azurerm_storage_account.photos.name
+}
+
+output "cosmos_endpoint" {
+  value = azurerm_cosmosdb_account.main.endpoint
+}
