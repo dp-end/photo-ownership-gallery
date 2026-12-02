@@ -1,0 +1,10 @@
+azure-functions
+azure-identity
+azure-storage-blob
+azure-storage-queue
+azure-cosmos
+azure-keyvault-secrets
+Pillow
+ImageHash
+PyJWT[crypto]
+eth-account

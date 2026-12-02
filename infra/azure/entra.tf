@@ -32,6 +32,12 @@ resource "azuread_application" "gallery" {
       user_consent_description   = "Lets the app upload and list your photos."
     }
   }
+
+  # identifier_uris is managed by azuread_application_identifier_uri below;
+  # without this, every apply would try to remove the api:// name again.
+  lifecycle {
+    ignore_changes = [identifier_uris]
+  }
 }
 
 # api://<client id> - the name the frontend uses when asking for a token.

@@ -37,6 +37,13 @@ resource "azurerm_storage_container" "thumbnails" {
   container_access_type = "private"
 }
 
+# Event source for the non-HTTP function: every upload drops a message here,
+# and the queue-triggered function turns it into a thumbnail.
+resource "azurerm_storage_queue" "thumbnail_jobs" {
+  name               = "thumbnail-jobs"
+  storage_account_id = azurerm_storage_account.photos.id
+}
+
 # --- Database: Cosmos DB (free tier) ---------------------------------------
 
 resource "azurerm_cosmosdb_account" "main" {
@@ -144,6 +151,8 @@ resource "azurerm_function_app_flex_consumption" "api" {
   app_settings = {
     AzureWebJobsStorage__accountName = azurerm_storage_account.photos.name
     PHOTOS_ACCOUNT_URL               = azurerm_storage_account.photos.primary_blob_endpoint
+    QUEUE_ACCOUNT_URL                = azurerm_storage_account.photos.primary_queue_endpoint
+    THUMBNAIL_QUEUE                  = azurerm_storage_queue.thumbnail_jobs.name
     COSMOS_ENDPOINT                  = azurerm_cosmosdb_account.main.endpoint
     COSMOS_DATABASE                  = azurerm_cosmosdb_sql_database.main.name
     COSMOS_CONTAINER                 = azurerm_cosmosdb_sql_container.photos.name
