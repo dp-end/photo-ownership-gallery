@@ -9,3 +9,7 @@ output "photos_storage_account" {
 output "cosmos_endpoint" {
   value = azurerm_cosmosdb_account.main.endpoint
 }
+
+output "key_vault_name" {
+  value = azurerm_key_vault.main.name
+}

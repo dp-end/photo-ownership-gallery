@@ -5,6 +5,7 @@ locals {
   # The first 8 characters of the subscription id make ours unique.
   photos_account_name = "pgphotos${substr(replace(data.azurerm_client_config.current.subscription_id, "-", ""), 0, 8)}"
   cosmos_account_name = "cosmos-${var.project}-${substr(replace(data.azurerm_client_config.current.subscription_id, "-", ""), 0, 8)}"
+  key_vault_name      = "kv-pg-${substr(replace(data.azurerm_client_config.current.subscription_id, "-", ""), 0, 8)}"
 }
 
 resource "azurerm_resource_group" "main" {
@@ -72,4 +73,27 @@ resource "azurerm_cosmosdb_sql_container" "photos" {
   database_name       = azurerm_cosmosdb_sql_database.main.name
   partition_key_paths = ["/owner"] # one partition per wallet address
   throughput          = 400        # stays inside the free 1000 RU/s
+}
+
+# --- Secrets: Key Vault ----------------------------------------------------
+# The API signing key is NOT created by Terraform (it would end up in the
+# state file in plain text). The vault is created here; the secret value is
+# uploaded once by hand with `az keyvault secret set` (see README).
+
+resource "azurerm_key_vault" "main" {
+  name                       = local.key_vault_name
+  location                   = azurerm_resource_group.main.location
+  resource_group_name        = azurerm_resource_group.main.name
+  tenant_id                  = data.azurerm_client_config.current.tenant_id
+  sku_name                   = "standard"
+  rbac_authorization_enabled = true # access via Azure roles, no access policies
+  soft_delete_retention_days = 7
+  purge_protection_enabled   = false # lets `terraform destroy` remove it fully
+}
+
+# The project owner may write secrets into the vault.
+resource "azurerm_role_assignment" "kv_secrets_admin" {
+  scope                = azurerm_key_vault.main.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = var.secrets_admin_object_id
 }
