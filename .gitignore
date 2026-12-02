@@ -1,0 +1,23 @@
+# Secrets - never commit
+*.key
+*.pem
+.env
+.env.*
+*.tfvars
+local.settings.json
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+tfplan
+
+# Python
+__pycache__/
+.venv/
+*.pyc
+
+# Node / OS
+node_modules/
+.DS_Store
