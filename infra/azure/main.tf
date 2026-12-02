@@ -97,3 +97,100 @@ resource "azurerm_role_assignment" "kv_secrets_admin" {
   role_definition_name = "Key Vault Secrets Officer"
   principal_id         = var.secrets_admin_object_id
 }
+
+# --- API: Azure Functions (Flex Consumption, scales to zero) ---------------
+
+# Holds the zipped function code that gets deployed.
+resource "azurerm_storage_container" "deploy" {
+  name                  = "function-releases"
+  storage_account_id    = azurerm_storage_account.photos.id
+  container_access_type = "private"
+}
+
+resource "azurerm_service_plan" "func" {
+  name                = "asp-${var.project}"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  os_type             = "Linux"
+  sku_name            = "FC1" # Flex Consumption
+}
+
+resource "azurerm_function_app_flex_consumption" "api" {
+  name                = "func-${var.project}-${substr(replace(data.azurerm_client_config.current.subscription_id, "-", ""), 0, 8)}"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  service_plan_id     = azurerm_service_plan.func.id
+
+  storage_container_type      = "blobContainer"
+  storage_container_endpoint  = "${azurerm_storage_account.photos.primary_blob_endpoint}${azurerm_storage_container.deploy.name}"
+  storage_authentication_type = "SystemAssignedIdentity"
+
+  runtime_name           = "python"
+  runtime_version        = "3.12"
+  maximum_instance_count = 40
+  instance_memory_in_mb  = 2048
+
+  identity {
+    type = "SystemAssigned"
+  }
+
+  site_config {
+    cors {
+      allowed_origins = [var.frontend_origin]
+    }
+  }
+
+  # Addresses only - no keys or passwords. The app signs in with its identity.
+  app_settings = {
+    AzureWebJobsStorage__accountName = azurerm_storage_account.photos.name
+    PHOTOS_ACCOUNT_URL               = azurerm_storage_account.photos.primary_blob_endpoint
+    COSMOS_ENDPOINT                  = azurerm_cosmosdb_account.main.endpoint
+    COSMOS_DATABASE                  = azurerm_cosmosdb_sql_database.main.name
+    COSMOS_CONTAINER                 = azurerm_cosmosdb_sql_container.photos.name
+    KEY_VAULT_URL                    = azurerm_key_vault.main.vault_uri
+    SIGNER_SECRET_NAME               = "api-signer-key"
+    CONTRACT_ADDRESS                 = var.contract_address
+  }
+}
+
+# --- What the function's identity is allowed to do --------------------------
+
+locals {
+  func_principal_id = azurerm_function_app_flex_consumption.api.identity[0].principal_id
+}
+
+# Read/write photos, thumbnails and its own deployment package.
+resource "azurerm_role_assignment" "func_blob" {
+  scope                = azurerm_storage_account.photos.id
+  role_definition_name = "Storage Blob Data Owner"
+  principal_id         = local.func_principal_id
+}
+
+# The Functions runtime keeps trigger bookkeeping in queues and tables.
+resource "azurerm_role_assignment" "func_queue" {
+  scope                = azurerm_storage_account.photos.id
+  role_definition_name = "Storage Queue Data Contributor"
+  principal_id         = local.func_principal_id
+}
+
+resource "azurerm_role_assignment" "func_table" {
+  scope                = azurerm_storage_account.photos.id
+  role_definition_name = "Storage Table Data Contributor"
+  principal_id         = local.func_principal_id
+}
+
+# Read (not write) the signing key.
+resource "azurerm_role_assignment" "func_kv" {
+  scope                = azurerm_key_vault.main.id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = local.func_principal_id
+}
+
+# Read/write documents in Cosmos DB (built-in "Data Contributor" role).
+resource "azurerm_cosmosdb_sql_role_assignment" "func_cosmos" {
+  resource_group_name = azurerm_resource_group.main.name
+  account_name        = azurerm_cosmosdb_account.main.name
+  role_definition_id  = "${azurerm_cosmosdb_account.main.id}/sqlRoleDefinitions/00000000-0000-0000-0000-000000000002"
+  principal_id        = local.func_principal_id
+  scope               = azurerm_cosmosdb_account.main.id
+}

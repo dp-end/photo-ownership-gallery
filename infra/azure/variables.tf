@@ -19,3 +19,15 @@ variable "project" {
   type    = string
   default = "photo-gallery"
 }
+
+variable "frontend_origin" {
+  type        = string
+  default     = "https://dx1kfbrtdawx0.cloudfront.net"
+  description = "CloudFront address of the frontend (output of the AWS stack). Only this site may call the API from a browser."
+}
+
+variable "contract_address" {
+  type        = string
+  default     = "0xCcc5067Cf1abeAeeF71e5Be283c89A539452808d"
+  description = "PhotoRegistry contract on Sepolia"
+}
