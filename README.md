@@ -147,9 +147,9 @@ Tools: Terraform ≥ 1.10, AWS CLI, Azure CLI, GitHub CLI, Python 3.12, MetaMask
 ### Tear down
 
 ```bash
-cd infra/azure && terraform destroy
+cd infra/bootstrap && terraform destroy   # first: it reads the app resource group and the gallery app
+cd ../azure && terraform destroy
 cd ../aws && terraform destroy
-cd ../bootstrap && terraform destroy
 ```
 Then delete the state bucket / state resource group, the IAM user's access key, and the local signer key file.
 
