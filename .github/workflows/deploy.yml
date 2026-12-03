@@ -1,0 +1,92 @@
+# Runs when something is merged (pushed) into main: applies both Terraform
+# stacks, then deploys the website to S3/CloudFront and the API to Azure.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # also allows a manual run from the Actions tab
+
+permissions:
+  contents: read
+  id-token: write
+
+# Never run two deploys at the same time.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  aws:
+    name: AWS - infrastructure + website
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: eu-north-1
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform apply
+        working-directory: infra/aws
+        run: |
+          terraform init
+          terraform apply -auto-approve
+          echo "SITE_BUCKET=$(terraform output -raw site_bucket)" >> "$GITHUB_ENV"
+          echo "DISTRIBUTION_ID=$(terraform output -raw cloudfront_distribution_id)" >> "$GITHUB_ENV"
+
+      - name: Upload website
+        run: aws s3 sync frontend "s3://$SITE_BUCKET" --delete
+
+      - name: Refresh CloudFront cache
+        run: aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/*"
+
+  azure:
+    name: Azure - infrastructure + API
+    runs-on: ubuntu-latest
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_secrets_admin_object_id: ${{ vars.SECRETS_ADMIN_OBJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform apply
+        working-directory: infra/azure
+        run: |
+          terraform init
+          terraform apply -auto-approve
+          echo "RESOURCE_GROUP=$(terraform output -raw resource_group)" >> "$GITHUB_ENV"
+          echo "FUNCTION_APP=$(terraform output -raw function_app_name)" >> "$GITHUB_ENV"
+
+      # az CLI login with the same OIDC identity (for the code upload).
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy API code
+        working-directory: api
+        run: |
+          zip -r ../api.zip . -x ".venv/*" "__pycache__/*" "local.settings.json"
+          az functionapp deployment source config-zip \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$FUNCTION_APP" \
+            --src ../api.zip \
+            --build-remote true

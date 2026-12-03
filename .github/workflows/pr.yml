@@ -1,0 +1,97 @@
+# Runs for every pull request into main. Changes NOTHING in the clouds:
+# it checks the code and shows what `terraform apply` would do.
+name: PR checks and plan
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write # lets the job ask GitHub for an OIDC token (no stored keys)
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  checks:
+    name: Lint and validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform format
+        run: terraform fmt -check -recursive infra
+
+      - name: Terraform validate
+        run: |
+          for stack in aws azure bootstrap; do
+            echo "::group::$stack"
+            terraform -chdir=infra/$stack init -backend=false
+            terraform -chdir=infra/$stack validate
+            echo "::endgroup::"
+          done
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python syntax
+        run: python -m py_compile api/function_app.py
+
+  plan-aws:
+    name: Plan (AWS)
+    needs: checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/aws
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: eu-north-1
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - run: terraform init
+      - name: Terraform plan
+        run: |
+          terraform plan -no-color | tee plan.txt
+          { echo '### AWS plan'; echo '```'; cat plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  plan-azure:
+    name: Plan (Azure)
+    needs: checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/azure
+    env:
+      # Terraform signs in to Azure and Entra with the GitHub OIDC token.
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_secrets_admin_object_id: ${{ vars.SECRETS_ADMIN_OBJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - run: terraform init
+      - name: Terraform plan
+        run: |
+          terraform plan -no-color | tee plan.txt
+          { echo '### Azure plan'; echo '```'; cat plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

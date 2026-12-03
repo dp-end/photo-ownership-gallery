@@ -35,8 +35,10 @@ resource "azuread_application" "gallery" {
 
   # identifier_uris is managed by azuread_application_identifier_uri below;
   # without this, every apply would try to remove the api:// name again.
+  # owners is managed by infra/bootstrap (it makes the GitHub identity an
+  # owner); without this, the deploy would remove its own ownership.
   lifecycle {
-    ignore_changes = [identifier_uris]
+    ignore_changes = [identifier_uris, owners]
   }
 }
 
