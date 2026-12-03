@@ -36,7 +36,6 @@ app = func.FunctionApp(http_auth_level=func.AuthLevel.ANONYMOUS)
 
 # --- Settings (addresses only, set by Terraform) ----------------------------
 
-TENANT_ID = os.environ["ENTRA_TENANT_ID"]
 CLIENT_ID = os.environ["ENTRA_CLIENT_ID"]
 CONTRACT_ADDRESS = os.environ["CONTRACT_ADDRESS"]
 PHOTOS_CONTAINER = "photos"
@@ -62,7 +61,8 @@ photos_db = (
     .get_container_client(os.environ["COSMOS_CONTAINER"])
 )
 key_vault = SecretClient(os.environ["KEY_VAULT_URL"], credential=credential)
-jwks_client = jwt.PyJWKClient(f"https://login.microsoftonline.com/{TENANT_ID}/discovery/v2.0/keys")
+# "common" publishes the signing keys used for every directory and for personal accounts.
+jwks_client = jwt.PyJWKClient("https://login.microsoftonline.com/common/discovery/v2.0/keys")
 
 _signer_key = None
 
@@ -83,7 +83,11 @@ class AuthError(Exception):
 
 
 def validate_token(req: func.HttpRequest) -> dict:
-    """Accept only Entra access tokens issued for this app with the right scope."""
+    """Accept only Entra access tokens issued for this app with the right scope.
+
+    Any Microsoft account may sign in, so the issuer is not one fixed directory:
+    it must be the directory named in the token itself (the "tid" claim).
+    """
     header = req.headers.get("Authorization", "")
     if not header.startswith("Bearer "):
         raise AuthError("missing bearer token")
@@ -95,10 +99,12 @@ def validate_token(req: func.HttpRequest) -> dict:
             signing_key,
             algorithms=["RS256"],
             audience=CLIENT_ID,
-            issuer=f"https://login.microsoftonline.com/{TENANT_ID}/v2.0",
+            options={"require": ["exp", "iss", "aud", "tid"]},
         )
     except jwt.PyJWTError as error:
         raise AuthError(f"invalid token: {error}") from error
+    if claims["iss"] != f"https://login.microsoftonline.com/{claims['tid']}/v2.0":
+        raise AuthError("token was not issued by Microsoft Entra ID")
     if "access_as_user" not in claims.get("scp", "").split():
         raise AuthError("token is missing the access_as_user scope")
     return claims
@@ -194,7 +200,8 @@ def upload_photo(req: func.HttpRequest) -> func.HttpResponse:
         "phash": str(candidate_hashes[0]),
         "blob": blob_name,
         "thumbnail": None,
-        "uploadedBy": claims.get("oid"),
+        "uploadedBy": claims.get("oid"),  # user id, unique within the user's directory
+        "uploadedByTenant": claims.get("tid"),
         "createdAt": datetime.now(timezone.utc).isoformat(),
     }
     photos_db.create_item(record)

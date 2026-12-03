@@ -6,8 +6,10 @@
 resource "random_uuid" "api_scope" {}
 
 resource "azuread_application" "gallery" {
-  display_name     = "photo-gallery"
-  sign_in_audience = "AzureADMyOrg" # users of this directory only
+  display_name = "photo-gallery"
+  # Anyone with a Microsoft account may sign in: work/school accounts of any
+  # directory and personal accounts (outlook.com, hotmail.com, live.com).
+  sign_in_audience = "AzureADandPersonalMicrosoftAccount"
 
   # Where Entra may send the user back after sign-in.
   single_page_application {
