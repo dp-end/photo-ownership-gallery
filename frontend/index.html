@@ -7,39 +7,52 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <h1>Photo Ownership Gallery</h1>
-    <p class="tagline">Upload a photo, prove it was yours first - recorded on the Sepolia blockchain.</p>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">◆</span>
+      <span class="brand-name">Photo Ownership Gallery</span>
+    </div>
     <div class="actions">
-      <button id="login-btn">Sign in with Microsoft</button>
-      <button id="logout-btn" hidden>Sign out</button>
-      <span id="user-name"></span>
-      <button id="wallet-btn" disabled>Connect MetaMask</button>
-      <span id="wallet-address"></span>
+      <span id="user-name" class="chip-text"></span>
+      <span id="wallet-address" class="chip-text"></span>
+      <button id="wallet-btn" class="pill secondary" disabled>Connect MetaMask</button>
+      <button id="login-btn" class="pill primary">Sign in with Microsoft</button>
+      <button id="logout-btn" class="pill secondary" hidden>Sign out</button>
     </div>
   </header>
 
-  <main>
-    <section class="card">
-      <h2>1. Upload</h2>
-      <p>Sign in and connect your wallet first. The API checks for copies (also resized, filtered, mirrored or rotated ones), then your wallet records the photo on-chain.</p>
-      <input type="file" id="file-input" accept="image/*" disabled>
-      <button id="upload-btn" disabled>Upload and register</button>
+  <section class="hero">
+    <h1>Share the photos you love</h1>
+    <p>Upload a photo and prove it was yours first - recorded on the Sepolia blockchain.</p>
+  </section>
+
+  <section class="tools">
+    <div class="panel">
+      <h2>Upload</h2>
+      <p class="hint">Sign in and connect your wallet first. The API checks for copies (also resized, filtered, mirrored or rotated ones), then your wallet records the photo on-chain.</p>
+      <div class="row">
+        <input type="file" id="file-input" accept="image/*" disabled>
+        <button id="upload-btn" class="pill primary" disabled>Upload and register</button>
+      </div>
       <p id="upload-status" class="status"></p>
-    </section>
+    </div>
 
-    <section class="card">
-      <h2>2. Verify a photo</h2>
-      <p>Pick any file. Its fingerprint is checked against the blockchain - no sign-in needed, nothing is uploaded.</p>
-      <input type="file" id="verify-input" accept="image/*">
+    <div class="panel">
+      <h2>Verify a photo</h2>
+      <p class="hint">Pick any file. Its fingerprint is checked against the blockchain - no sign-in needed, nothing is uploaded.</p>
+      <div class="row">
+        <input type="file" id="verify-input" accept="image/*">
+      </div>
       <p id="verify-status" class="status"></p>
-    </section>
+    </div>
+  </section>
 
-    <section class="card">
-      <h2>3. Gallery</h2>
-      <button id="refresh-btn" disabled>Refresh</button>
-      <div id="gallery" class="gallery"></div>
-    </section>
+  <main>
+    <div class="gallery-head">
+      <h2>Gallery</h2>
+      <button id="refresh-btn" class="pill secondary" disabled>Refresh</button>
+    </div>
+    <div id="gallery" class="gallery"></div>
   </main>
 
   <footer>

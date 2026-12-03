@@ -11,6 +11,7 @@ const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 const $ = (id) => document.getElementById(id);
 let account = null; // signed-in Microsoft account
 let wallet = null; // { address, contract } after MetaMask connects
+let uploading = false; // true while one upload is in progress (blocks double clicks)
 
 // Read-only connection to the blockchain (works without MetaMask).
 const readContract = new ethers.Contract(
@@ -78,7 +79,7 @@ function updateAuthUi() {
 }
 
 function updateUploadUi() {
-  const ready = Boolean(account && wallet);
+  const ready = Boolean(account && wallet) && !uploading;
   $("file-input").disabled = !ready;
   $("upload-btn").disabled = !ready;
 }
@@ -114,9 +115,13 @@ async function connectWallet() {
 // --- Upload: API check + signature, then on-chain registration -------------
 
 async function uploadPhoto() {
+  if (uploading) return;
   const file = $("file-input").files[0];
   if (!file) return setStatus("upload-status", "Choose a photo first.", "error");
 
+  // Disable the button until the API call AND the MetaMask step are finished.
+  uploading = true;
+  updateUploadUi();
   try {
     setStatus("upload-status", "Checking the photo with the API...");
     const token = await getApiToken();
@@ -155,6 +160,9 @@ async function uploadPhoto() {
     setTimeout(loadGallery, 3000); // give the thumbnail function a moment
   } catch (error) {
     setStatus("upload-status", `Error: ${error.shortMessage || error.message}`, "error");
+  } finally {
+    uploading = false;
+    updateUploadUi();
   }
 }
 
