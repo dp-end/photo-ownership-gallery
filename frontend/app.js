@@ -43,7 +43,7 @@ function track(eventName, params = {}) {
 const msal = new PublicClientApplication({
   auth: {
     clientId: config.clientId,
-    authority: `https://login.microsoftonline.com/${config.tenantId}`,
+    authority: "https://login.microsoftonline.com/common", // any Microsoft account
     redirectUri: `${window.location.origin}/`,
   },
   cache: { cacheLocation: "sessionStorage" },

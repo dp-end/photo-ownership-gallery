@@ -188,7 +188,6 @@ resource "azurerm_function_app_flex_consumption" "api" {
     KEY_VAULT_URL                   = azurerm_key_vault.main.vault_uri
     SIGNER_SECRET_NAME              = "api-signer-key"
     CONTRACT_ADDRESS                = var.contract_address
-    ENTRA_TENANT_ID                 = data.azurerm_client_config.current.tenant_id
     ENTRA_CLIENT_ID                 = azuread_application.gallery.client_id # expected token audience
   }
 }

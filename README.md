@@ -71,7 +71,7 @@ flowchart LR
 | Component | Cloud / service | Reason |
 |---|---|---|
 | Static website | AWS S3 + CloudFront | CloudFront has an always-free tier (1 TB, 10 M requests / month), gives HTTPS without a domain, and Origin Access Control keeps the bucket fully private. |
-| Sign-in | Azure Entra ID | Required by the brief; the API runs in the same tenant, so tokens are validated against the same directory. |
+| Sign-in | Azure Entra ID | Required by the brief. Open to any Microsoft account (work/school accounts of any directory and personal accounts); the API checks every token's signature, audience (`api://<client id>`), scope (`access_as_user`) and that the issuer is the directory named in the token. |
 | Backend API | Azure Functions (Flex Consumption) | Scales to zero (pay per use, monthly free grant) and has a **managed identity**, so it reaches Blob, Queue, Cosmos DB and Key Vault without any keys or connection strings. |
 | Event-triggered function | Azure Functions queue trigger | Lives next to the API and the queue, same identity. (Flex Consumption has no classic polling blob trigger, so the upload drops a queue message instead.) |
 | Database | Azure Cosmos DB (free tier) | Free 1000 RU/s and 25 GB; JSON documents fit the photo records; key-based access is disabled, only Entra identities can use it. |
@@ -140,7 +140,7 @@ Tools: Terraform ≥ 1.10, AWS CLI, Azure CLI, GitHub CLI, Python 3.12, MetaMask
    ```
 5. **Signing key into Key Vault (manual, once):**
    `az keyvault secret set --vault-name <key_vault_name> --name api-signer-key --file <key-file> --output none`
-6. **Frontend config:** put the Azure outputs (`entra_tenant_id`, `entra_client_id`, `api_scope`, `api_base_url`), the contract address and the GA4 measurement id into `frontend/config.js`.
+6. **Frontend config:** put the Azure outputs (`entra_client_id`, `api_scope`, `api_base_url`), the contract address and the GA4 measurement id into `frontend/config.js`.
 7. **CI identities and budgets:** `cd infra/bootstrap && terraform init && terraform apply` (remove the `import` block in `budgets.tf` on a fresh account), then add its four outputs plus `SECRETS_ADMIN_OBJECT_ID` as GitHub repository variables (`gh variable set ...`).
 8. **Deploy:** push to `main` (or open a PR first). `deploy.yml` applies both stacks and uploads the site and the API.
 

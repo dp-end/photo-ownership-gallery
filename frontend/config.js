@@ -2,7 +2,6 @@
 // they are identifiers and addresses that every visitor can see anyway.
 export const config = {
   // Microsoft Entra ID (outputs of infra/azure)
-  tenantId: "c0708742-a00e-45ee-8c3d-f56a497fc2b3",
   clientId: "32dc8e81-eaff-4e62-9e7d-36f0ca5322e2",
   apiScope: "api://32dc8e81-eaff-4e62-9e7d-36f0ca5322e2/access_as_user",
 
