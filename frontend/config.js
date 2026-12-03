@@ -15,6 +15,6 @@ export const config = {
   readRpcUrl: "https://ethereum-sepolia-rpc.publicnode.com", // read-only, no wallet needed
   explorerUrl: "https://sepolia.etherscan.io",
 
-  // Google Analytics 4 measurement id (G-B0BVN17RSV). Leave as is to disable.
+  // Google Analytics 4 measurement id. Set to "G-XXXXXXXXXX" to disable.
   gaMeasurementId: "G-B0BVN17RSV",
 };

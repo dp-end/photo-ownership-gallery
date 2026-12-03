@@ -21,6 +21,11 @@ terraform {
 # ARM_SUBSCRIPTION_ID environment variable (set in the terminal / CI).
 provider "azurerm" {
   features {}
+
+  # Do not try to register resource providers on the whole subscription.
+  # They were registered once by hand (see README), and the GitHub identity
+  # only has rights inside the app resource group, not on the subscription.
+  resource_provider_registrations = "none"
 }
 
 # Entra ID (sign-in). Uses the same Azure login / tenant.
