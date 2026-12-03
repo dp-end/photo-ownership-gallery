@@ -26,6 +26,12 @@ variable "frontend_origin" {
   description = "CloudFront address of the frontend (output of the AWS stack). Only this site may call the API from a browser."
 }
 
+variable "dev_origins" {
+  type        = list(string)
+  default     = ["http://localhost:8000"]
+  description = "Extra browser origins allowed for local testing. Set to [] for a production-only setup."
+}
+
 variable "contract_address" {
   type        = string
   default     = "0xCcc5067Cf1abeAeeF71e5Be283c89A539452808d"

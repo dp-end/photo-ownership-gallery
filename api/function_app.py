@@ -245,7 +245,9 @@ def list_photos(req: func.HttpRequest) -> func.HttpResponse:
 # --- Queue trigger: make a thumbnail -------------------------------------------
 
 
-@app.queue_trigger(arg_name="message", queue_name="thumbnail-jobs", connection="AzureWebJobsStorage")
+# "ThumbnailQueue" is an identity-based connection: the app setting
+# ThumbnailQueue__queueServiceUri holds the queue address, no key is involved.
+@app.queue_trigger(arg_name="message", queue_name="thumbnail-jobs", connection="ThumbnailQueue")
 def make_thumbnail(message: func.QueueMessage) -> None:
     job = json.loads(message.get_body().decode("utf-8"))
     logging.info("Making thumbnail for %s", job["id"])

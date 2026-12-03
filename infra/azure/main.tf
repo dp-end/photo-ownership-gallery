@@ -114,6 +114,25 @@ resource "azurerm_storage_container" "deploy" {
   container_access_type = "private"
 }
 
+# --- Monitoring: logs and traces of the functions ----------------------------
+
+resource "azurerm_log_analytics_workspace" "main" {
+  name                = "log-${var.project}"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  sku                 = "PerGB2018"
+  retention_in_days   = 30
+  daily_quota_gb      = 0.5 # hard cap, keeps the bill near zero
+}
+
+resource "azurerm_application_insights" "main" {
+  name                = "appi-${var.project}"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  workspace_id        = azurerm_log_analytics_workspace.main.id
+  application_type    = "web"
+}
+
 resource "azurerm_service_plan" "func" {
   name                = "asp-${var.project}"
   resource_group_name = azurerm_resource_group.main.name
@@ -142,25 +161,35 @@ resource "azurerm_function_app_flex_consumption" "api" {
   }
 
   site_config {
+    # The connection string only says WHERE to send logs (Microsoft documents
+    # it as not secret); it grants no access to read data.
+    application_insights_connection_string = azurerm_application_insights.main.connection_string
+
     cors {
-      allowed_origins = [var.frontend_origin]
+      allowed_origins = concat([var.frontend_origin], var.dev_origins)
     }
   }
 
   # Addresses only - no keys or passwords. The app signs in with its identity.
   app_settings = {
+    # The Flex provider writes a key-based AzureWebJobsStorage connection string
+    # on its own. It must stay empty, otherwise it overrides the identity-based
+    # setting below (and a storage key would sit in plain app settings).
+    AzureWebJobsStorage              = ""
     AzureWebJobsStorage__accountName = azurerm_storage_account.photos.name
     PHOTOS_ACCOUNT_URL               = azurerm_storage_account.photos.primary_blob_endpoint
     QUEUE_ACCOUNT_URL                = azurerm_storage_account.photos.primary_queue_endpoint
     THUMBNAIL_QUEUE                  = azurerm_storage_queue.thumbnail_jobs.name
-    COSMOS_ENDPOINT                  = azurerm_cosmosdb_account.main.endpoint
-    COSMOS_DATABASE                  = azurerm_cosmosdb_sql_database.main.name
-    COSMOS_CONTAINER                 = azurerm_cosmosdb_sql_container.photos.name
-    KEY_VAULT_URL                    = azurerm_key_vault.main.vault_uri
-    SIGNER_SECRET_NAME               = "api-signer-key"
-    CONTRACT_ADDRESS                 = var.contract_address
-    ENTRA_TENANT_ID                  = data.azurerm_client_config.current.tenant_id
-    ENTRA_CLIENT_ID                  = azuread_application.gallery.client_id # expected token audience
+    # Identity-based connection used by the queue trigger (connection="ThumbnailQueue").
+    ThumbnailQueue__queueServiceUri = azurerm_storage_account.photos.primary_queue_endpoint
+    COSMOS_ENDPOINT                 = azurerm_cosmosdb_account.main.endpoint
+    COSMOS_DATABASE                 = azurerm_cosmosdb_sql_database.main.name
+    COSMOS_CONTAINER                = azurerm_cosmosdb_sql_container.photos.name
+    KEY_VAULT_URL                   = azurerm_key_vault.main.vault_uri
+    SIGNER_SECRET_NAME              = "api-signer-key"
+    CONTRACT_ADDRESS                = var.contract_address
+    ENTRA_TENANT_ID                 = data.azurerm_client_config.current.tenant_id
+    ENTRA_CLIENT_ID                 = azuread_application.gallery.client_id # expected token audience
   }
 }
 
