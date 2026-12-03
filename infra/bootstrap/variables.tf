@@ -1,7 +1,11 @@
-variable "github_repo" {
-  type        = string
-  default     = "dp-end/photo-ownership-gallery"
-  description = "owner/name of the only GitHub repository allowed to sign in"
+variable "github_subject_prefix" {
+  type    = string
+  default = "repo:dp-end@116250570/photo-ownership-gallery@1481077992"
+  # GitHub writes the owner and repo with their permanent numeric ids into the
+  # token ("immutable subject"). A new repo with the same name gets other ids,
+  # so it can never use these roles. Check with:
+  #   gh api repos/<owner>/<repo>/actions/oidc/customization/sub
+  description = "Start of the OIDC 'sub' claim of the only repository allowed to sign in"
 }
 
 variable "aws_region" {

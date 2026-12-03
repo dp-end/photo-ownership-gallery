@@ -19,7 +19,7 @@ resource "azuread_application_federated_identity_credential" "main" {
   description    = "Deploy runs on the main branch"
   audiences      = ["api://AzureADTokenExchange"]
   issuer         = "https://token.actions.githubusercontent.com"
-  subject        = "repo:${var.github_repo}:ref:refs/heads/main"
+  subject        = "${var.github_subject_prefix}:ref:refs/heads/main"
 }
 
 resource "azuread_application_federated_identity_credential" "pull_request" {
@@ -28,7 +28,7 @@ resource "azuread_application_federated_identity_credential" "pull_request" {
   description    = "Plan runs for pull requests"
   audiences      = ["api://AzureADTokenExchange"]
   issuer         = "https://token.actions.githubusercontent.com"
-  subject        = "repo:${var.github_repo}:pull_request"
+  subject        = "${var.github_subject_prefix}:pull_request"
 }
 
 # --- Azure resources: only inside the app resource group -------------------

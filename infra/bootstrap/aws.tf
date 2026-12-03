@@ -4,8 +4,8 @@
 
 locals {
   github_subjects = [
-    "repo:${var.github_repo}:ref:refs/heads/main", # runs on the main branch (deploy)
-    "repo:${var.github_repo}:pull_request",        # runs for pull requests (plan)
+    "${var.github_subject_prefix}:ref:refs/heads/main", # runs on the main branch (deploy)
+    "${var.github_subject_prefix}:pull_request",        # runs for pull requests (plan)
   ]
 }
 
