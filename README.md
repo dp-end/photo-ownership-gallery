@@ -6,6 +6,7 @@ Sepolia test network. The API refuses exact copies **and** edited copies
 (resized, filtered, mirrored, rotated) of photos that are already registered.
 
 - Live site: https://dx1kfbrtdawx0.cloudfront.net (taken down after the demo)
+- Demo video: https://www.youtube.com/watch?v=bw35DDbIIqQ
 - Clouds: **AWS** (website) + **Azure** (API, data, identity, secrets)
 - Everything in the clouds is created with **Terraform** and deployed by **GitHub Actions** using **OIDC** (no stored cloud keys).
 
